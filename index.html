@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="description" content="ЛИЦО-МЯЧ: Битва за шашлык — смешная браузерная мини-игра для компании. Собирайте шашлыки, пельмени и огурцы, избегая кефира и котов. Загружайте фото друзей и играйте впятером на одном экране!">
+<meta name="theme-color" content="#1a0e2e">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='%23ffd54f'/%3E%3Crect x='35' y='30' width='30' height='40' fill='%238d431c'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
 <title>ЛИЦО-МЯЧ: Битва за шашлык</title>
 <style>
 /* ============ БАЗА ============ */
@@ -159,11 +163,11 @@ html,body { width:100%; height:100%; overflow:hidden; background:#1a0e2e;
 <div id="menuScreen" class="screen">
   <div class="logo-title">ЛИЦО-МЯЧ</div>
   <div class="logo-sub">🔥 Битва за шашлык 🔥</div>
-  <button id="addFriendBtn" class="btn btn-friend">➕ Добавить друга</button>
+  <button id="addFriendBtn" class="btn btn-friend" aria-label="Добавить игрока">➕ Добавить друга</button>
   <div id="playerList"><div class="menu-hint" id="emptyHint">Добавь 2–4 друзьях с фотками лиц 😄</div></div>
   <div class="menu-buttons">
-    <button id="startBtn" class="btn btn-go" disabled>НАЧАТЬ БИТВУ</button>
-    <button id="rulesBtn" class="btn btn-ghost">📜 Правила</button>
+    <button id="startBtn" class="btn btn-go" disabled aria-label="Начать игру">НАЧАТЬ БИТВУ</button>
+    <button id="rulesBtn" class="btn btn-ghost" aria-label="Правила игры">📜 Правила</button>
   </div>
   <div id="settingsRow">
     <label><input type="checkbox" id="reduceFx"> Уменьшить эффекты</label>
@@ -175,7 +179,7 @@ html,body { width:100%; height:100%; overflow:hidden; background:#1a0e2e;
 <div id="addScreen" class="screen">
   <div class="panel">
     <h2>Кто пришёл на шашлыки?</h2>
-    <input type="text" id="playerName" placeholder="Имя друга" maxlength="14">
+    <input type="text" id="playerName" placeholder="Имя друга" maxlength="14" autocomplete="off" aria-label="Имя игрока">
     <div id="facePreview"><span>Фото не выбрано</span></div>
     <div class="photo-btns">
       <button id="pickPhotoBtn" class="btn btn-friend" style="font-size:15px;padding:10px 18px">📷 Загрузить фото</button>
@@ -1071,6 +1075,10 @@ const Game = {
   init() {
     this.canvas = document.getElementById('gameCanvas');
     this.ctx = this.canvas.getContext('2d');
+    if (!this.ctx) {
+      alert('Ваш браузер не поддерживает Canvas. Пожалуйста, используйте современный браузер.');
+      return;
+    }
     this.resize();
     window.addEventListener('resize', () => this.resize());
     Input.init();
@@ -1109,6 +1117,9 @@ const Game = {
     UI.buildScoreboard();
     AudioSys.startMusic();
     FloatTexts.add(this.W / 2, this.H * 0.35, Utils.pick(Phrases.start), '#fff');
+    // Предупреждение о несохранённом прогрессе при попытке закрыть вкладку
+    this._onBeforeUnload = e => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', this._onBeforeUnload);
   },
 
   _buildTouchZones() {
@@ -1284,6 +1295,11 @@ const Game = {
     this.running = false; this.finished = true;
     this.timeLeft = 0;
     AudioSys.stopMusic();
+    // Убираем предупреждение о выходе
+    if (this._onBeforeUnload) {
+      window.removeEventListener('beforeunload', this._onBeforeUnload);
+      this._onBeforeUnload = null;
+    }
     document.getElementById('hud').classList.remove('active');
     document.getElementById('controlsHint').classList.remove('active');
     document.getElementById('touchZones').classList.remove('active');
@@ -1452,6 +1468,11 @@ const UI = {
   // Фото читается локально через FileReader — на сервер ничего не уходит
   _loadPhoto(file) {
     if (!file) return;
+    const MAX_PHOTO_SIZE = 5 * 1024 * 1024; // 5 МБ
+    if (file.size > MAX_PHOTO_SIZE) {
+      alert('Фото слишком большое (макс. 5 МБ). Пожалуйста, выберите меньшее изображение.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = ev => {
       const img = new Image();
@@ -1601,7 +1622,13 @@ const Results = {
         else if (i === sorted.length - 1) title = Utils.pick(Phrases.lastTitles);
         else title = ['Погонщик шашлыка', 'Помощник мангала', 'Дегустатор пельменей'][Math.min(i - 1, 2)];
       } else title = 'Одинокий волк мангала';
-      nm.innerHTML = `${p.name}<span class="title-lbl">— ${title}</span>`;
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = p.name;
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'title-lbl';
+      titleSpan.textContent = `— ${title}`;
+      nm.appendChild(nameSpan);
+      nm.appendChild(titleSpan);
       row.appendChild(nm);
       const sc = document.createElement('span');
       sc.className = 'rscore'; sc.textContent = p.score;
